@@ -3,13 +3,13 @@
   "version": "0.1.0",
   "description": "Annotate images right inside the DSH conversation: draw freehand, lines, arrows, circles and rectangles, add text, crop, then copy or download the result.",
   "license": "MIT",
-  "homepage": "https://github.com/attac/dsh-chat-image-editor#readme",
+  "homepage": "https://github.com/attackscat/dsh-chat-image-editor#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/attac/dsh-chat-image-editor.git"
+    "url": "git+https://github.com/attackscat/dsh-chat-image-editor.git"
   },
   "bugs": {
-    "url": "https://github.com/attac/dsh-chat-image-editor/issues"
+    "url": "https://github.com/attackscat/dsh-chat-image-editor/issues"
   },
   "keywords": [
     "dsh-plugin",

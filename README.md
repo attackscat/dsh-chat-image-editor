@@ -17,7 +17,7 @@ If the release is less than a day old, pnpm may resolve an older version; name t
 From source:
 
 ```sh
-dsh plugin add github:attac/dsh-chat-image-editor
+dsh plugin add github:attackscat/dsh-chat-image-editor
 ```
 
 Then restart DSH web (or the desktop app), refresh the page, and right-click an image in a conversation.

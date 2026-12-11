@@ -17,7 +17,7 @@ dsh plugin add dsh-chat-image-editor
 从源码安装：
 
 ```sh
-dsh plugin add github:attac/dsh-chat-image-editor
+dsh plugin add github:attackscat/dsh-chat-image-editor
 ```
 
 安装后重启 DSH web（或桌面应用），刷新页面，再在对话图片上右键。
