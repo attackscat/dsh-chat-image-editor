@@ -6,6 +6,8 @@ window.__ModuleLoader__.load({
 
     /** Maximum stored undo snapshots. */
     const HISTORY_LIMIT = 24
+    /** Upper bound for all undo snapshots, in bytes of canvas RGBA data. */
+    const HISTORY_BUDGET = 96 * 1024 * 1024
     /** Longest canvas edge kept in memory. */
     const MAX_EDGE = 4096
 
@@ -48,6 +50,7 @@ window.__ModuleLoader__.load({
       'notice.copyFailed': '复制失败，请改用下载。',
       'notice.downloaded': '已开始下载。',
       'notice.exportFailed': '导出失败，请重试。',
+      'notice.crossOrigin': '这张图受跨域限制，无法导出修改结果，请改用原图另存。',
       'notice.resetDone': '已还原为原图。',
     }
 
@@ -90,6 +93,7 @@ window.__ModuleLoader__.load({
       'notice.copyFailed': 'Copy failed. Please download instead.',
       'notice.downloaded': 'Download started.',
       'notice.exportFailed': 'Export failed. Please try again.',
+      'notice.crossOrigin': 'This image is blocked by cross-origin rules, so the edit cannot be exported. Please save the original instead.',
       'notice.resetDone': 'Restored the original image.',
     }
 
@@ -489,14 +493,18 @@ window.__ModuleLoader__.load({
     }
 
     async function loadBitmap(url) {
+      let objectUrl = null
       try {
-        const response = await fetch(url, { credentials: 'omit' })
+        const response = await fetch(url, { credentials: 'same-origin' })
         if (!response.ok) throw new Error('HTTP ' + response.status)
         const blob = await response.blob()
         if (typeof createImageBitmap === 'function') return await createImageBitmap(blob)
-        return await loadViaImage(URL.createObjectURL(blob))
+        objectUrl = URL.createObjectURL(blob)
+        return await loadViaImage(objectUrl)
       } catch (error) {
         return await loadViaImage(url)
+      } finally {
+        if (objectUrl) URL.revokeObjectURL(objectUrl)
       }
     }
 
@@ -601,8 +609,11 @@ window.__ModuleLoader__.load({
       if (!shift) return point
       const dx = point.x - start.x
       const dy = point.y - start.y
-      if (Math.abs(dx) >= Math.abs(dy)) return { x: point.x, y: start.y }
-      return { x: start.x, y: point.y }
+      const length = Math.hypot(dx, dy)
+      if (length < 1) return point
+      const step = Math.PI / 4
+      const angle = Math.round(Math.atan2(dy, dx) / step) * step
+      return { x: start.x + Math.cos(angle) * length, y: start.y + Math.sin(angle) * length }
     }
 
     function drawCropMask(ctx, width, height, rect) {
@@ -751,6 +762,12 @@ window.__ModuleLoader__.load({
         if (state.items.length > HISTORY_LIMIT) {
           state.items.splice(0, state.items.length - HISTORY_LIMIT)
         }
+        let bytes = 0
+        for (const item of state.items) bytes += item.width * item.height * 4
+        while (state.items.length > 2 && bytes > HISTORY_BUDGET) {
+          const dropped = state.items.shift()
+          bytes -= dropped.width * dropped.height * 4
+        }
         state.index = state.items.length - 1
         setHistory({ index: state.index, length: state.items.length })
       }, [])
@@ -784,7 +801,10 @@ window.__ModuleLoader__.load({
         setPhase('loading')
         setErrorText('')
         loadBitmap(request.url).then((bitmap) => {
-          if (cancelled) return
+          if (cancelled) {
+            if (typeof bitmap.close === 'function') bitmap.close()
+            return
+          }
           const size = bitmapSize(bitmap)
           if (size.width < 1 || size.height < 1) throw new Error('empty image')
           const scale = Math.min(1, MAX_EDGE / Math.max(size.width, size.height))
@@ -794,6 +814,7 @@ window.__ModuleLoader__.load({
           base.width = w
           base.height = ht
           base.getContext('2d').drawImage(bitmap, 0, 0, w, ht)
+          if (typeof bitmap.close === 'function') bitmap.close()
           baseRef.current = base
           committedRef.current = cloneCanvas(base)
           historyRef.current = { items: [cloneCanvas(base)], index: 0 }
@@ -836,6 +857,9 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         if (panelRef.current) panelRef.current.focus()
         const onKeyDown = (event) => {
+          if (event.isComposing) return
+          const target = event.target
+          if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return
           if (event.key === 'Escape') {
             if (draftRef.current) {
               event.preventDefault()
@@ -846,6 +870,7 @@ window.__ModuleLoader__.load({
             if (cropRef.current) {
               event.preventDefault()
               setCrop(null)
+              cropRef.current = null
               paint()
               return
             }
@@ -855,13 +880,13 @@ window.__ModuleLoader__.load({
           }
           const mod = event.metaKey || event.ctrlKey
           if (!mod) return
-          if (event.key === 'z' || event.key === 'Z') {
+          if (event.code === 'KeyZ') {
             event.preventDefault()
             if (event.shiftKey) redo()
             else undo()
             return
           }
-          if (event.key === 'y' || event.key === 'Y') {
+          if (event.code === 'KeyY') {
             event.preventDefault()
             redo()
           }
@@ -895,7 +920,7 @@ window.__ModuleLoader__.load({
         const point = toImage(event)
         const activeTool = toolRef.current
         if (activeTool === 'text') {
-          if (draftRef.current) return
+          if (draftRef.current) commitText()
           const view = viewRef.current
           const rect = view.getBoundingClientRect()
           const scale = rect.width / Math.max(1, view.width)
@@ -999,6 +1024,7 @@ window.__ModuleLoader__.load({
         next.getContext('2d').drawImage(committed, x, y, w, h, 0, 0, w, h)
         committedRef.current = next
         setCrop(null)
+        cropRef.current = null
         cropDragRef.current = null
         opRef.current = null
         pushHistory()
@@ -1031,7 +1057,8 @@ window.__ModuleLoader__.load({
             callback(blob)
           }, 'image/png')
         } catch (error) {
-          flash(t('notice.exportFailed'))
+          if (error && error.name === 'SecurityError') flash(t('notice.crossOrigin'))
+          else flash(t('notice.exportFailed'))
         }
       }
 
@@ -1042,9 +1069,7 @@ window.__ModuleLoader__.load({
           anchor.href = url
           anchor.download = requestedFileName()
           anchor.rel = 'noopener'
-          document.body.append(anchor)
           anchor.click()
-          anchor.remove()
           window.setTimeout(() => { URL.revokeObjectURL(url) }, 20000)
           flash(t('notice.downloaded'))
         })
@@ -1227,9 +1252,11 @@ window.__ModuleLoader__.load({
                 key: 'canvas',
                 ref: (node) => {
                   viewRef.current = node
-                  if (node && committedRef.current) {
-                    node.width = committedRef.current.width
-                    node.height = committedRef.current.height
+                  const committed = committedRef.current
+                  if (!node || !committed) return
+                  if (node.width !== committed.width || node.height !== committed.height) {
+                    node.width = committed.width
+                    node.height = committed.height
                     paint()
                   }
                 },
@@ -1250,6 +1277,8 @@ window.__ModuleLoader__.load({
                 spellCheck: false,
                 onChange: (event) => { setDraft({ ...draft, value: event.target.value }) },
                 onKeyDown: (event) => {
+                  const composing = event.nativeEvent && (event.nativeEvent.isComposing || event.keyCode === 229)
+                  if (composing) return
                   if (event.key === 'Enter') {
                     event.preventDefault()
                     commitText()
