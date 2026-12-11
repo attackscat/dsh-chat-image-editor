@@ -1,0 +1,55 @@
+{
+  "name": "dsh-chat-image-editor",
+  "version": "0.1.0",
+  "description": "Annotate images right inside the DSH conversation: draw freehand, lines, arrows, circles and rectangles, add text, crop, then copy or download the result.",
+  "license": "MIT",
+  "homepage": "https://github.com/attac/dsh-chat-image-editor#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/attac/dsh-chat-image-editor.git"
+  },
+  "bugs": {
+    "url": "https://github.com/attac/dsh-chat-image-editor/issues"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "image-editor",
+    "image-annotation",
+    "canvas",
+    "crop"
+  ],
+  "type": "module",
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "README.zh.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node test/smoke.mjs"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-context-menu"
+      ]
+    }
+  }
+}
