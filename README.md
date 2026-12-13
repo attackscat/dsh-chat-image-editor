@@ -6,19 +6,19 @@ A normal DSH bundle plugin: it declares `dsh.bundle`, ships a host entry and a b
 
 ## Install
 
-From npm (recommended):
-
-```sh
-dsh plugin add dsh-chat-image-editor
-```
-
-If the release is less than a day old, pnpm may resolve an older version; name the version explicitly: `dsh plugin add dsh-chat-image-editor@0.1.0`.
-
-From source:
+From GitHub (works today):
 
 ```sh
 dsh plugin add github:attackscat/dsh-chat-image-editor
 ```
+
+Or install the release tarball:
+
+```sh
+dsh plugin add https://github.com/attackscat/dsh-chat-image-editor/releases/download/v0.1.0/dsh-chat-image-editor-0.1.0.tgz
+```
+
+The npm package is not published yet.
 
 Then restart DSH web (or the desktop app), refresh the page, and right-click an image in a conversation.
 

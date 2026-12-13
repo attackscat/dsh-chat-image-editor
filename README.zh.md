@@ -6,19 +6,19 @@
 
 ## 安装
 
-从 npm 安装（推荐）：
-
-```sh
-dsh plugin add dsh-chat-image-editor
-```
-
-发布不满 24 小时时，pnpm 可能解析到旧版本；可写死版本号：`dsh plugin add dsh-chat-image-editor@0.1.0`。
-
-从源码安装：
+从 GitHub 安装（现在就能用）：
 
 ```sh
 dsh plugin add github:attackscat/dsh-chat-image-editor
 ```
+
+或安装 Release 里的预构建包：
+
+```sh
+dsh plugin add https://github.com/attackscat/dsh-chat-image-editor/releases/download/v0.1.0/dsh-chat-image-editor-0.1.0.tgz
+```
+
+npm 包尚未发布。
 
 安装后重启 DSH web（或桌面应用），刷新页面，再在对话图片上右键。
 
